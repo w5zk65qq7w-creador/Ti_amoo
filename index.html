@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Para Mi Niña</title>
+    <style>
+        :root {
+            --old-paper: #f4e4bc;
+            --border-color: #b8926a;
+            --gold: #ffd700;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background: radial-gradient(circle at center, #1b2735 0%, #050505 100%);
+            height: 100vh;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            font-family: 'Georgia', serif;
+            overflow: hidden; touch-action: none;
+        }
+
+        .stars {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            z-index: -1; opacity: 0.6;
+        }
+
+        h2 { color: white; text-shadow: 0 0 10px var(--gold); font-size: 0.9rem; text-align: center; margin: 15px; padding: 0 20px; line-height: 1.4; }
+
+        .memory-game {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 10px; width: 92%; max-width: 350px;
+        }
+
+        .card {
+            aspect-ratio: 3/4; position: relative;
+            transform-style: preserve-3d; transition: transform 0.4s;
+            cursor: pointer;
+        }
+
+        .card.flip { transform: rotateY(180deg); }
+
+        .front, .back {
+            position: absolute; width: 100%; height: 100%;
+            backface-visibility: hidden; border-radius: 10px;
+            border: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .back {
+            background: var(--old-paper) url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            color: #5d4037; font-size: 1.6rem;
+        }
+
+        .front { background: #fff; transform: rotateY(180deg); font-size: 1.8rem; }
+
+        #modal {
+            display: none; position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%; background: rgba(0,0,0,0.95);
+            z-index: 100; justify-content: center; align-items: center;
+        }
+
+        .modal-content {
+            background: var(--old-paper) url('https://www.transparenttextures.com/patterns/paper-fibers.png');
+            padding: 30px 20px; border-radius: 5px; border: 5px double var(--border-color);
+            max-width: 85%; text-align: center; box-shadow: 0 0 30px var(--gold);
+        }
+
+        .modal-content p { color: #3e2723; line-height: 1.6; font-size: 1rem; text-align: justify; margin: 0; font-style: italic; }
+
+        .close-btn { 
+            margin-top: 20px; width: 100%; padding: 12px; 
+            background: #5d4037; color: white; border: none; border-radius: 5px; font-weight: bold;
+        }
+
+        #final-button {
+            display: none; position: fixed; bottom: 30px;
+            padding: 15px 30px; background: linear-gradient(45deg, #d4af37, #f1c40f);
+            color: #3e2723; border: none; border-radius: 50px; font-weight: bold;
+            box-shadow: 0 0 15px var(--gold);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="stars"></div>
+    <h2 id="status">Encuentra los pares para revelar mi alma, paso a paso... ❤️</h2>
+
+    <div class="memory-game" id="game-board"></div>
+    <button id="final-button" onclick="showFinal()">✨ Libro de la Vida ✨</button>
+
+    <div id="modal">
+        <div class="modal-content">
+            <div id="message-body"></div>
+            <button class="close-btn" onclick="closeModal()">Siguiente paso</button>
+        </div>
+    </div>
+
+    <script>
+        // Mensajes en orden estricto (Ortografía corregida)
+        const misCartas = [
+            "Mi niña, en esta primera carta quisiera decirte que eres la persona que más amo en el mundo. Me fascina todo de ti y quiero, en serio, pasar mil experiencias y momentos lindos a tu lado porque eres mi prioridad. Siempre lucharé hasta el final; sé que es complicado por tu familia, pero a mí no me importa la verdad, a mí lo que me importa es amarte, protegerte y estar a tu lado en las buenas o en las malas. Sabes que cuentas conmigo para lo que sea, mi niña preciosa.",
+            "Mi vida, esta es para decirte que eres capaz de lograr muchas cosas porque eres una persona súper fuerte en la que confío ciegamente. Confío en las capacidades que tienes; a veces estresan los problemas, pero tú puedes. Y si te cansas, sabes que estoy aquí para ayudarte y si necesitas desahogarte, también lo estaré. Sé que te da pena, pero es la verdad, no me importa; me importa es que tú confíes en mí y que me ames así, aunque mi locura sea un poquito arriesgada o penosa.",
+            "Por último, mi todo, espero que te vaya súper bien hoy. Sé que te has exigido y preparado mucho para esta competencia y, aunque quisiera ir y estar contigo apoyándote, sabes que lo estoy haciendo desde aquí y siempre lo haré. No importa dónde estés o dónde yo esté, siempre te apoyaré. También te extraño muchísimo, pero si ya te esperé 3 años, puedo esperar dos semanas más para volver a tenerte en mis brazos y decirte cuánto te amo, porque es demasiado, mucho más que el infinito y más allá."
+        ];
+
+        // Símbolos para el juego
+        const paresReales = ['❤️', '💍', '✨']; 
+        const distractores = ['🪐', '🌙', '⭐', '💎', '🌹', '🕯️'];
+        let mazo = [...paresReales, ...paresReales, ...distractores];
+        
+        let seleccionadas = [];
+        let aciertosCount = 0; // Este es el contador que garantiza el orden
+        let bloqueo = false;
+
+        function crearTablero() {
+            const tablero = document.getElementById('game-board');
+            mazo.sort(() => Math.random() - 0.5);
+            mazo.forEach(simbolo => {
+                const elemento = document.createElement('div');
+                elemento.className = 'card';
+                elemento.dataset.simbolo = simbolo;
+                elemento.innerHTML = `<div class="front">${simbolo}</div><div class="back">📜</div>`;
+                elemento.onclick = girar;
+                tablero.appendChild(elemento);
+            });
+        }
+
+        function girar() {
+            if (bloqueo || this.classList.contains('flip')) return;
+            this.classList.add('flip');
+            seleccionadas.push(this);
+
+            if (seleccionadas.length === 2) {
+                bloqueo = true;
+                const [c1, c2] = seleccionadas;
+
+                if (c1.dataset.simbolo === c2.dataset.simbolo && paresReales.includes(c1.dataset.simbolo)) {
+                    // SI ACIERTA: Mostramos el mensaje según el contador 'aciertosCount'
+                    setTimeout(() => {
+                        document.getElementById('message-body').innerHTML = `<p>"${misCartas[aciertosCount]}"</p>`;
+                        document.getElementById('modal').style.display = 'flex';
+                        aciertosCount++;
+                        seleccionadas = [];
+                        bloqueo = false;
+                    }, 600);
+                } else {
+                    // SI FALLA O ES CARTA SIN PAR
+                    setTimeout(() => {
+                        c1.classList.remove('flip');
+                        c2.classList.remove('flip');
+                        seleccionadas = [];
+                        bloqueo = false;
+                    }, 1000);
+                }
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').style.display = 'none';
+            if (aciertosCount === 3) {
+                document.getElementById('status').innerText = "Has completado nuestra historia...";
+                document.getElementById('final-button').style.display = 'block';
+            }
+        }
+
+        function showFinal() {
+            document.getElementById('message-body').innerHTML = `
+                <h2 style="color:#5d4037; margin-top:0;">El Libro de la Vida</h2>
+                <p style="text-align:center; font-weight:bold;">"Te amo hoy, mañana y siempre. Eres mi infinito y más allá."</p>
+                <div style="font-size:3rem; margin-top:15px;">❤️📖✨</div>
+            `;
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        crearTablero();
+    </script>
+</body>
+</html>
